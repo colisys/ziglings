@@ -1,0 +1,14 @@
+.zig-cache/
+.commandcode/
+zig-out/
+.ziglings/
+.ziglings-cache/
+.ziglings-state.json
+.ziglings-state.json.bak
+.ziglings-state.json.tmp
+exercises/**/.zig-cache/
+exercises/**/zig-out/
+solutions/**/.zig-cache/
+solutions/**/zig-out/
+templates/**/.zig-cache/
+templates/**/zig-out/

@@ -1,0 +1,18 @@
+.{
+    .name = .ziglings,
+    .version = "0.1.0",
+    .fingerprint = 0xe8787dec37f3d193,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "exercises",
+        "solutions",
+        "templates",
+        "info.json",
+        "README.md",
+        "LICENSE",
+    },
+}

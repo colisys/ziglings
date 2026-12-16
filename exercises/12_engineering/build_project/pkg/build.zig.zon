@@ -1,0 +1,12 @@
+.{
+    .name = .pkg,
+    .version = "0.1.0",
+    .fingerprint = 0xfe6ff7d56fe64c21,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
