@@ -1,6 +1,14 @@
 // 知识铺垫（开始练习前先读）
 // 稍大的项目会拆成多个包，还会希望把一些编译期配置（版本号、开关、常量）注入源码。Zig 用 `build.zig.zon` 声明依赖哪些包，用 `b.dependency(...)` 运行依赖的构建脚本并把它的模块取出来；用 `b.addOptions()` 造一个“构建选项模块”让源码 `@import("build_options")`。关键点是：源码里的每个 `@import("xxx")` 都必须在构建脚本里显式连好线，否则就是“找不到模块”。
 //
+// 基本示例：
+//   const dep = b.dependency("pkg", .{ .target = target, .optimize = optimize });
+//   const pkg_mod = dep.module("pkg"); // 名字来自依赖的 b.addModule("pkg", ...)
+//   mod.addImport("pkg", pkg_mod);      // 源码 @import("pkg") 才能找到
+//   const opts = b.addOptions();
+//   opts.addOption(i32, "answer", 21);
+//   mod.addOptions("build_options", opts); // 源码读 @import("build_options").answer
+//
 // 要点：
 //  - `build.zig.zon` 的 `.dependencies` 列出包名和路径，`b.dependency("包名", .{ .target = ..., .optimize = ... })` 返回该依赖的构建结果。
 //  - 依赖暴露哪些模块、模块叫什么名字，由依赖自己 `build.zig` 里的 `b.addModule("名字", ...)` 决定，不是默认的 `root`；要用 `dep.module("那个名字")` 取出来。

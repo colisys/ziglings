@@ -203,6 +203,9 @@ pub fn check(
             if (isBlank(k.why)) {
                 try addError(out, &ctx.errors, "exercise {s}: knowledge.why must not be empty", .{ex.name});
             }
+            if (isBlank(k.example)) {
+                try addError(out, &ctx.errors, "exercise {s}: knowledge.example must not be empty", .{ex.name});
+            }
             if (k.points.len == 0) {
                 try addError(out, &ctx.errors, "exercise {s}: knowledge.points must not be empty", .{ex.name});
             }

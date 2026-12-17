@@ -8,6 +8,20 @@
 // 知识铺垫（开始练习前先读）
 // 多线程能让几件事同时做，但只要两个线程同时改一个共享变量，就可能有一方的修改被覆盖。互斥锁让同一时刻只有一个线程能进“临界区”，写完再放行其他线程。Zig 0.17 把互斥锁从 `std.Thread` 搬到了 `std.Io.Mutex`，因为加锁可能需要等待甚至被取消，而这类行为需要统一的 `std.Io` 上下文来管理。
 //
+// 基本示例：
+//   const Counter = struct {
+//       lock: std.Io.Mutex = .init,
+//       value: usize = 0,
+//       fn bump(self: *@This(), io: std.Io) std.Io.Cancelable!void {
+//           try self.lock.lock(io);
+//           defer self.lock.unlock(io);
+//           self.value += 1;
+//       }
+//   };
+//   var c: Counter = .{};
+//   var t = try std.Thread.spawn(.{}, Counter.bump, .{ &c, io });
+//   t.join(); // 等线程结束再断言
+//
 // 要点：
 //  - 线程用 `std.Thread.spawn` 启动，函数和参数元组一起传进去；用 `join` 等它结束，否则主测试可能在它写完之前就断言。
 //  - 结构体字段可以写默认值，`mutex: ... = .init` 就是声明时顺带给个初值，测试里 `.{}` 就能直接造出对象；`defer` 会在当前作用域退出时执行，把解锁放进 `defer`，即使中途提前返回也不会忘了放锁。

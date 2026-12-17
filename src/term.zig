@@ -450,6 +450,37 @@ pub fn renderFormattedText(out: *Output, text: []const u8) !void {
     }
 }
 
+fn renderCodeBlock(out: *Output, text: []const u8) !void {
+    const page_width = effectivePageWidth(out);
+    const limit = if (page_width > 8) page_width - 4 else 36;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |raw_line| {
+        const line = std.mem.trimEnd(u8, raw_line, "\r");
+        if (line.len == 0) {
+            try out.write("\n");
+            continue;
+        }
+        try out.write("    ");
+        var pos: usize = 0;
+        var width: usize = 0;
+        while (pos < line.len) {
+            const seq_len = std.unicode.utf8ByteSequenceLength(line[pos]) catch 1;
+            const end = @min(pos + @as(usize, seq_len), line.len);
+            const seq = line[pos..end];
+            const cp: u21 = std.unicode.utf8Decode(seq) catch @as(u21, line[pos]);
+            const w = charDisplayWidth(cp);
+            if (width > 0 and width + w > limit) {
+                try out.write("\n    ");
+                width = 0;
+            }
+            try out.write(seq);
+            width += w;
+            pos = end;
+        }
+        try out.write("\n");
+    }
+}
+
 pub fn renderKnowledge(out: *Output, ex: *const manifest.ExerciseInfo, background: ?profile.Background) !void {
     const k = ex.knowledge orelse return;
     const why = std.mem.trim(u8, k.why, " \t\r\n");
@@ -460,12 +491,19 @@ pub fn renderKnowledge(out: *Output, ex: *const manifest.ExerciseInfo, backgroun
         .beginner => ex.analogies.beginner,
         .other => ex.analogies.other,
     }, " \t\r\n");
-    if (why.len == 0 and k.points.len == 0 and analogy.len == 0) return;
+    if (why.len == 0 and k.points.len == 0 and analogy.len == 0 and k.example.len == 0) return;
 
     try sectionHeading(out, "知识铺垫");
     if (why.len > 0) try renderFormattedText(out, why);
+    if (k.example.len > 0) {
+        try out.write("\n");
+        if (out.color) try out.setColor(.bold);
+        try out.write("  基本示例：\n");
+        if (out.color) try out.setColor(.reset);
+        try renderCodeBlock(out, k.example);
+    }
     if (k.points.len > 0) {
-        if (why.len > 0) try out.write("\n");
+        if (why.len > 0 or k.example.len > 0) try out.write("\n");
         for (k.points) |point| {
             const p = std.mem.trim(u8, point, " \t\r\n");
             if (p.len == 0) continue;

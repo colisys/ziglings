@@ -11,6 +11,7 @@ pub const Mode = enum { @"test", run, @"build-test" };
 
 pub const Knowledge = struct {
     why: []const u8 = "",
+    example: []const u8 = "",
     points: []const []const u8 = &.{},
 };
 

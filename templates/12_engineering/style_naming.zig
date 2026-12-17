@@ -13,6 +13,15 @@
 // 知识铺垫（开始练习前先读）
 // 一份代码里如果同一个概念一会儿叫 `Counter`、一会儿叫 `counter_t`、方法一会儿 `add_one`、一会儿 `addOne`，读起来就很费劲。Zig 官方风格指南按“这是什么种类的东西”统一了大小写写法。加上 Zig 的编译期内省能力（能问一个类型“叫什么名字、有没有这个声明、有没有这个字段”），命名规范甚至可以被测试自动验证。
 //
+// 基本示例：
+//   const Counter = struct {                 // 类型：TitleCase
+//       value: u32 = 0,                      // 字段：snake_case
+//       pub fn addOne(self: *@This()) void { // 方法：camelCase
+//           self.value += 1;
+//       }
+//   };
+//   const has_add_one = @hasDecl(Counter, "addOne"); // true
+//
 // 要点：
 //  - 约定是：类型和命名空间用 `TitleCase`（如 `Counter`），函数和方法用 `camelCase`（如 `addOne`），变量、字段、常量、文件名用 `snake_case`。
 //  - 大小写不是编译器强制的语法规则，但风格指南和社区一致遵守；类型首字母大写还让它们在代码里和变量一眼可分。

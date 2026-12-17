@@ -6,6 +6,7 @@ zig-out/
 .ziglings-state.json
 .ziglings-state.json.bak
 .ziglings-state.json.tmp
+exercises/
 exercises/**/.zig-cache/
 exercises/**/zig-out/
 solutions/**/.zig-cache/

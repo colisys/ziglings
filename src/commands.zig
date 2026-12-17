@@ -77,9 +77,7 @@ pub fn run(
         }
         try term.renderVerify(out, ex, &result);
         try out.write("\n");
-        try term.renderKnowledge(out, ex, state.background);
-        try out.write("\n");
-        try term.renderHint(out, ex);
+        try out.write("提示：运行 \"ziglings hint\" 查看知识铺垫、背景类比与提示。\n");
         return 1;
     }
 

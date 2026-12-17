@@ -6,7 +6,7 @@
 
 - **64 个练习，13 个章节**：每个练习都有中文背景说明和可运行的断言/输出校验。参考 [zig-course](https://github.com/zigcc/zig-course) 的章节顺序组织。
 - **知识铺垫 + 语言背景类比**：首次使用会询问你的编程基础（C/C++、Rust、完全新手、其他语言），并在提示前展示概念铺垫和对应背景的类比，避免“还不知道为什么就这样写”。
-- **交互式工作流**：`watch` 自动重新验证，`hint` 给出引导式提示，`solution` 对照答案，`reset` 单题重置，`reset --all` 一键清空全部练习与进度。
+- **交互式工作流**：`watch` 自动重新验证；失败界面默认只显示错误，按 `h` 显示/隐藏 Hint、按 `x` 显示/隐藏知识铺垫、按 `a` 显示/隐藏成就、按 `r` 重新验证刷新，并重绘界面。`hint` 单独查看引导式提示，`solution` 对照答案，`reset` 单题重置，`reset --all` 一键清空全部练习与进度。
 - **终端反馈**：编译期间显示进度/耗时；练习通过时播放 ASCII 烟花并解锁随进度升级的成就称号；`watch` 下 Ctrl-Z 再 `fg` 会用 `SIGCONT` 重绘当前界面。
 - **无外部依赖**：只依赖 Zig 标准库，状态保存在 `.ziglings-state.json`。
 
@@ -38,8 +38,8 @@ zig build
 
 | 命令 | 作用 |
 |---|---|
-| `ziglings` / `ziglings watch [name]` | 进入 watch 模式，文件变化时自动验证；非 TTY 输出列表 |
-| `ziglings run [name]` | 验证当前或指定练习 |
+| `ziglings` / `ziglings watch [name]` | 进入 watch 模式，文件变化时自动验证；失败界面按 `h` 提示、`x` 知识铺垫、`a` 成就、`r` 刷新（均可切换并重绘）；非 TTY 输出列表 |
+| `ziglings run [name]` | 验证当前或指定练习；失败时只显示错误并提示用 `ziglings hint` 查看帮助 |
 | `ziglings list [--unsolved]` | 列出章节、练习与进度 |
 | `ziglings hint [name]` | 显示当前练习的知识铺垫、背景类比与提示 |
 | `ziglings solution [name]` | 查看参考答案（`--path-only` 只看路径） |
@@ -60,7 +60,7 @@ zig build
 - `run`：运行 `zig run`，核对 stdout 与 `expected_output`。
 - `build-test`：在练习目录运行 `zig build test`。
 
-每个练习在 `info.json` 中还包含 `hint`、`knowledge`（`why` + 要点）以及 `analogies`（四类语言背景文案）；这些内容也会写入模板/练习文件头部的注释块。
+每个练习在 `info.json` 中还包含 `hint`、`knowledge`（`why` + 要点）以及 `analogies`（四类语言背景文案）；这些内容也会写入模板/练习文件头部的注释块。`watch` 验证失败时默认隐藏帮助面板，按键和底部提示保持一致：`h` 只切换 Hint，`x` 单独切换知识铺垫（含背景类比），`a` 切换成就面板，`r` 重新验证并刷新界面；各面板互不联动。`run` 失败时不会直接打印提示，可用 `ziglings hint` 查看。
 
 ## 项目结构
 

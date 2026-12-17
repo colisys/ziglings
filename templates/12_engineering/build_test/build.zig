@@ -1,6 +1,16 @@
 // 知识铺垫（开始练习前先读）
 // 要运行测试或产出程序，得有人告诉编译器“源码在哪、给什么目标平台、怎么优化”。Zig 的做法是让你在 `build.zig` 里用 Zig 语言本身写这份构建说明书：它是普通的 Zig 程序，用 `std.Build` 的 API 拼出构建图，再通过 `zig build 步骤名` 触发。0.17 重构了这个 API，把 target、optimize 这类设置统一挂到“模块”（module）对象上，`addTest` 只接收模块，旧写法就会编译报参数错误。
 //
+// 基本示例：
+//   pub fn build(b: *std.Build) void {
+//       const target = b.standardTargetOptions(.{});
+//       const optimize = b.standardOptimizeOption(.{});
+//       const mod = b.createModule(.{ .root_source_file = b.path("src/main.zig"), .target = target, .optimize = optimize });
+//       const tests = b.addTest(.{ .root_module = mod });
+//       const run = b.addRunArtifact(tests);
+//       b.step("test", "运行测试").dependOn(&run.step);
+//   }
+//
 // 要点：
 //  - `build.zig` 的入口是 `pub fn build(b: *std.Build) void`；`b.standardTargetOptions(.{})` 和 `b.standardOptimizeOption(.{})` 让用户在命令行用 `-Dtarget`、`-Doptimize` 指定。
 //  - 0.17 的心智模型是“先造模块，再交给产物”：`b.createModule(.{ .root_source_file = ..., .target = ..., .optimize = ... })` 产出模块，`b.addTest(.{ .root_module = 那个模块 })` 用它编测试。

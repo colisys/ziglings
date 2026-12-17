@@ -16,6 +16,14 @@
 // 知识铺垫（开始练习前先读）
 // 只要枚举要和外部世界对话——协议字节、文件里的整数、用户传来的数字——就必须能取出它的底层整数，也能从整数还原成枚举。Zig 0.17 用 `@backingInt` / `@fromBackingInt` 分别做这两件事。从整数造枚举是一条「绕过标签清单」的入口，所以它挑剔参数类型：你必须给恰好是底层整数类型的值，说清楚自己知道宽度够。
 //
+// 基本示例：
+//   const Color = enum(u4) { red = 0, green = 1, blue = 2, _ };
+//   const raw: u4 = @backingInt(Color.blue);        // 2
+//   const c: Color = @fromBackingInt(@as(u4, 1));   // .green
+//   fn toColor(n: usize) Color {
+//       return @fromBackingInt(@intCast(n)); // 运行时先收窄到 u4
+//   }
+//
 // 要点：
 //  - 枚举的底层整数类型由声明决定（`enum(u8)` 的底层就是 `u8`）；穷尽枚举不写时，编译器挑一个刚好够用的最小宽度。
 //  - `@backingInt(枚举值)` 取底层整数，`@fromBackingInt(整数)` 反过来构造枚举值；0.17 用它们替代了旧教程里的同名旧内建函数。

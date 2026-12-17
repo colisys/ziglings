@@ -10,6 +10,13 @@
 // 知识铺垫（开始练习前先读）
 // 单元测试把“这个函数应该表现成什么样”写成可执行的断言，以后改动代码时能立刻发现哪条约定被破坏了。Zig 把测试做成了语言自带的 `test` 块加标准库 `std.testing`，不需要额外框架，`zig test 文件` 就会编译并逐条运行。
 //
+// 基本示例：
+//   fn add(a: i32, b: i32) i32 { return a + b; }
+//   test "add" {
+//       try std.testing.expectEqual(@as(i32, 3), add(1, 2));
+//       try std.testing.expect(add(2, 2) == 4);
+//   }
+//
 // 要点：
 //  - `test "名字" { ... }` 是语言内建的，测试可以直接和被测函数写在同一个文件里；测试块隐式返回 `!void`，断言本身会返回错误，所以要在前面写 `try` 把它传播出去，否则既编译不过也算不出失败。
 //  - 断言要按数据类型挑：`expect` 查布尔、`expectEqual` 比值、`expectEqualStrings` 比字符串、`expectEqualSlices` 比切片、`expectError` 断言会返回某个错误。

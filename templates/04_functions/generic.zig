@@ -16,6 +16,15 @@
 // 知识铺垫（开始练习前先读）
 // 同一个操作常常要对不同类型都生效（比如“原样返回”和“取较大值”）。Zig 用编译期参数实现泛型：`anytype` 表示“这个参数类型不确定”，`@TypeOf` 能取出实参的实际类型，`comptime T: type` 则把类型本身当参数传进来。每次不同类型都会生成一份专用版本。编写这类函数时要留意返回类型必须跟得上实参，否则换其他类型调用就会失败。
 //
+// 基本示例：
+//   fn identity(value: anytype) @TypeOf(value) {
+//       return value;
+//   }
+//   fn max(comptime T: type, a: T, b: T) T {
+//       return if (a > b) a else b;
+//   }
+//   // identity("hi") 返回 "hi"；max(u8, 1, 9) 返回 9。
+//
 // 要点：
 //  - `anytype` 参数接收任意类型，但返回类型不会自动跟变；需要用 `@TypeOf(参数)` 把实参类型写进返回类型。
 //  - `comptime T: type` 是显式类型参数，调用时把类型实参放在参数表前面（例如 `f(u8, ...)`）。

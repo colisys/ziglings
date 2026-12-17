@@ -16,6 +16,13 @@
 // 知识铺垫（开始练习前先读）
 // 开发时想知道“有没有忘记释放”，最直接的办法是让分配器自己记账：每次分配都记下来，收尾时数一数还有几块没还。Zig 0.17 里这个带监控的分配器叫 `SafeAllocator`（取代了旧名字 `DebugAllocator`），它把“检查内存泄漏”变成换一个分配器就能做到的事。
 //
+// 基本示例：
+//   var safe: std.heap.SafeAllocator = .init(std.heap.page_allocator, .{});
+//   defer if (safe.deinit() != 0) @panic("leaked");
+//   const alloc = safe.allocator();
+//   const buf = try alloc.alloc(u8, 16);
+//   defer alloc.free(buf); // LIFO：先 free，再执行 deinit 检查
+//
 // 要点：
 //  - `SafeAllocator` 是一层包装：你给它一个后备分配器，它提供一套自己的分配接口；用 `allocator()` 取出来的那个 `std.mem.Allocator` 才是给普通代码用的。
 //  - 后备分配器必须自己**存在于变量里**（不能传临时值或常量）：`SafeAllocator` 内部存着与它关联的状态，需要它活得比自己久。

@@ -16,6 +16,15 @@
 // 知识铺垫（开始练习前先读）
 // 网络程序的基础是“这个地址是谁”和“把字节读进来、原样写回去”。0.17 把网络相关类型收进了 `std.Io.net`（原来的 `std.net` 没了），并且强调读写走统一的缓冲接口 `Reader`/`Writer`，连地址格式化也是写进一个 `Writer` 而不是返回字符串。理解 `peek`（偷看）、`toss`（消费）、`writeAll`（整段写出）各有几字节，是做 echo 的基础。
 //
+// 基本示例：
+//   const addr: std.Io.net.IpAddress = .{ .ip4 = .loopback(8080) };
+//   var buf: [64]u8 = undefined;
+//   var w = std.Io.Writer.fixed(&buf);
+//   try addr.format(&w); // w.buffered() == "127.0.0.1:8080"
+//   const data = try reader.peekGreedy(1); // 偷看但不消费
+//   reader.toss(data.len);
+//   try writer.writeAll(data); // 回写读到的全部字节
+//
 // 要点：
 //  - `std.Io.net.IpAddress` 有两种常见来源：`try .parse(ip, port)`（可能失败，要 `try`）或按联合字面量直接构造 `.{ .ip4 = .loopback(8080) }`；`addr.format(&writer)` 会输出 `ip:port` 这样的文本。
 //  - 格式化只接收 `*std.Io.Writer`；测试里用 `std.Io.Writer.fixed(&buf)` 造一个写进内存缓冲的 writer，再用 `.buffered()` 查看写了什么。

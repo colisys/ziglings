@@ -4,6 +4,11 @@
 // 知识铺垫（开始练习前先读）
 // 项目不能全塞在一个文件里，于是需要跨文件使用代码。Zig 没有 `#include` 或单独的 package 语法：`@import("helper.zig")` 直接把另一个文件当成一个结构体命名空间，里面的东西用点号访问。为了不让别人随意依赖你的内部实现，Zig 默认“文件里的声明都是私有的”，必须用 `pub` 主动公开。
 //
+// 基本示例：
+//   const helper = @import("helper.zig"); // 文件当命名空间
+//   const x = helper.square(4);           // 只能访问 pub 声明
+//   // helper.zig 里：pub fn square(n: i32) i32 { return n * n; }
+//
 // 要点：
 //  - `@import("helper.zig")` 返回一个命名空间，用法像 struct：`helper.square(...)`、`helper.PI`。
 //  - 只有标了 `pub` 的声明才能被其他文件访问；没标 `pub` 的函数从外部看等于不存在，编译错误通常指向调用处或导入方的解析。

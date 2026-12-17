@@ -19,6 +19,12 @@
 // 知识铺垫（开始练习前先读）
 // 每个程序都需要一个入口，Zig 的入口是 `main`。在 0.17 中，`main` 可以接收一个 `init: std.process.Init` 参数，运行环境提供的能力（尤其是 I/O 接口 `init.io`）就从这里拿到，写标准输出必须用到它。返回类型写成 `!void` 表示“成功时什么都不返回，失败时带一个错误返回”，调用时用 `try` 把错误往上交。还要分清楚：`std.debug.print` 写的是 stderr，程序的正式输出应该写到 stdout，否则验收看不到。
 //
+// 基本示例：
+//   pub fn main(init: std.process.Init) !void {
+//       try std.Io.File.stdout().writeStreamingAll(init.io, "hi\n");
+//   }
+//   // main 接收 init，I/O 通过 init.io；!void 表示可能出错，try 把错误向上传播。
+//
 // 要点：
 //  - `main` 由运行时调用，`pub` 让它对外可见，`zig run` 靠它作为入口。
 //  - `init: std.process.Init` 是 0.17 的进程环境；`init.io` 提供 I/O 操作接口，文件输出都要用它。

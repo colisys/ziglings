@@ -14,6 +14,14 @@
 // 知识铺垫（开始练习前先读）
 // 有两种常见需求会让“每分配一次就配一次释放”变得很麻烦：一是“这一阶段产生的一堆小对象，等阶段结束一起扔掉”；二是“内存有限，只能用一块事先准备好的缓冲”。Zig 为此提供两种内置分配器：固定缓冲区分配器（从一块现成内存里切）和竞技场（把许多小块拼在一张大单上）。
 //
+// 基本示例：
+//   var buf: [64]u8 = undefined;
+//   var fba = std.heap.FixedBufferAllocator.init(&buf);
+//   const a1 = fba.allocator(); // 从栈缓冲区切，无需 free
+//   var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+//   defer arena.deinit();       // 一次性把整块内存归还后备分配器
+//   const a2 = arena.allocator();
+//
 // 要点：
 //  - `FixedBufferAllocator` 从你给的栈上缓冲区里切，内存不够就返回 `error.OutOfMemory`，不会崩溃也不会去问操作系统；因为没有向外借，所以它没有需要归还的动作。
 //  - `ArenaAllocator` 从**后备分配器**那里批量借内存，再把小块分配摊在上面。对后备分配器来说，那一整笔账必须还——所以要有一个“整块归还”的动作，且只做一次。

@@ -16,6 +16,14 @@
 // 知识铺垫（开始练习前先读）
 // 有时内存里本来就是“几块字节”，你想按另一种类型去读它（比如把 4 个字节当一个 `u32`）——这叫 type punning。Zig 不禁止这件事，但它把本该明确的问题摆到明面上：这些位到底是怎么摆的？同一个字节序列，在小端机器和大端机器上读出来的整数并不一样。
 //
+// 基本示例：
+//   const bytes = [4]u8{ 1, 2, 3, 4 };
+//   const word: u32 = @bitCast(bytes); // 0x04030201（逻辑位，首字节最低位）
+//   const Packet = extern struct { a: u16, b: u16 };
+//   const packet = Packet{ .a = 0x1234, .b = 0x5678 };
+//   const raw: [4]u8 = std.mem.toBytes(packet);
+//   const n = std.mem.readInt(u32, &raw, .little); // 显式指定端序
+//
 // 要点：
 //  - `@bitCast` 的含义是“位不变、重新解释成另一个类型”，要求源和目标大小完全一致；它不是转换数值，而是换一种看法。
 //  - 0.17 的 `@bitCast` 只在**逻辑位**层面重排：整数从最低有效位开始、数组或向量从第一个元素开始依次串接，与本机端序无关——所以它适用于数组、向量，而不再接受 `extern struct` / `extern union`。

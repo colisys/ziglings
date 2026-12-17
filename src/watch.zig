@@ -204,8 +204,100 @@ const SigContGuard = struct {
 
 const WatchRender = struct {
     show_hint: bool = false,
+    show_knowledge: bool = false,
+    show_achievements: bool = false,
+    keys_enabled: bool = false,
     advancing_to: ?[]const u8 = null,
     finished: bool = false,
+};
+
+const KeyReader = if (builtin.os.tag == .windows) struct {
+    active: bool = false,
+
+    fn init(_: Io) @This() {
+        return .{};
+    }
+
+    fn deinit(_: *@This()) void {}
+
+    fn pollKey(_: *@This()) ?u8 {
+        return null;
+    }
+} else struct {
+    original: std.posix.termios = undefined,
+    old_sigint: std.posix.Sigaction = undefined,
+    installed_sigint: bool = false,
+    active: bool = false,
+
+    var signal_original: std.posix.termios = undefined;
+    var signal_active: bool = false;
+
+    fn handleInterrupt(_: SigT) callconv(.c) void {
+        if (signal_active) {
+            std.posix.tcsetattr(std.posix.STDIN_FILENO, .FLUSH, signal_original) catch {};
+            signal_active = false;
+        }
+        std.process.exit(130);
+    }
+
+    fn init(io: Io) @This() {
+        const stdin = Io.File.stdin();
+        const stdin_is_tty = stdin.isTty(io) catch false;
+        if (!stdin_is_tty) return .{};
+
+        const original = std.posix.tcgetattr(std.posix.STDIN_FILENO) catch return .{};
+        var raw = original;
+        raw.lflag.ICANON = false;
+        raw.lflag.ECHO = false;
+        raw.cc[@backingInt(std.posix.V.MIN)] = 0;
+        raw.cc[@backingInt(std.posix.V.TIME)] = 0;
+        std.posix.tcsetattr(std.posix.STDIN_FILENO, .FLUSH, raw) catch return .{};
+
+        const act: std.posix.Sigaction = .{
+            .handler = .{ .handler = handleInterrupt },
+            .mask = std.posix.sigemptyset(),
+            .flags = 0,
+        };
+        var old: std.posix.Sigaction = undefined;
+        std.posix.sigaction(.INT, &act, &old);
+
+        signal_original = original;
+        signal_active = true;
+        return .{
+            .original = original,
+            .old_sigint = old,
+            .installed_sigint = true,
+            .active = true,
+        };
+    }
+
+    fn deinit(self: *@This()) void {
+        if (self.installed_sigint) {
+            std.posix.sigaction(.INT, &self.old_sigint, null);
+            self.installed_sigint = false;
+        }
+        if (self.active) {
+            signal_active = false;
+            std.posix.tcsetattr(std.posix.STDIN_FILENO, .FLUSH, self.original) catch {};
+            self.active = false;
+        }
+    }
+
+    fn pollKey(self: *@This()) ?u8 {
+        if (!self.active) return null;
+        var fds = [_]std.posix.pollfd{.{
+            .fd = std.posix.STDIN_FILENO,
+            .events = std.posix.POLL.IN,
+            .revents = 0,
+        }};
+        const ready = std.posix.poll(&fds, 0) catch return null;
+        if (ready == 0) return null;
+        if ((fds[0].revents & std.posix.POLL.IN) == 0) return null;
+        var buf: [1]u8 = undefined;
+        const n = std.posix.read(std.posix.STDIN_FILENO, &buf) catch return null;
+        if (n == 0) return null;
+        return buf[0];
+    }
 };
 
 const ScreenCache = struct {
@@ -220,8 +312,10 @@ const RedrawCtx = struct {
     out: *Output,
     project: *const Project,
     state: *const State,
-    cache: *const ScreenCache,
+    cache: *ScreenCache,
+    keys: *KeyReader,
     gpa: Allocator,
+    refresh_requested: bool = false,
 
     fn redraw(self: *const RedrawCtx) void {
         if (self.cache.valid) {
@@ -242,17 +336,50 @@ const RedrawCtx = struct {
         }
         self.out.flush() catch {};
     }
+
+    fn handleKeys(self: *RedrawCtx) void {
+        while (self.keys.pollKey()) |key| {
+            if (!self.cache.valid) continue;
+            if (self.cache.result.passed or self.cache.mode.finished) continue;
+            switch (key) {
+                'h', 'H' => {
+                    self.cache.mode.show_hint = !self.cache.mode.show_hint;
+                    self.redraw();
+                },
+                'x', 'X' => {
+                    self.cache.mode.show_knowledge = !self.cache.mode.show_knowledge;
+                    self.redraw();
+                },
+                'a', 'A' => {
+                    self.cache.mode.show_achievements = !self.cache.mode.show_achievements;
+                    self.redraw();
+                },
+                'r', 'R' => {
+                    self.refresh_requested = true;
+                    break;
+                },
+                else => {},
+            }
+        }
+    }
 };
 
-fn sleepWithRedraw(io: Io, ms: u32, redraw: *const RedrawCtx) bool {
+const WaitResult = enum { completed, refresh, quit };
+
+fn sleepWithRedraw(io: Io, ms: u32, redraw: *RedrawCtx) WaitResult {
     var remaining = ms;
     while (remaining > 0) {
         const slice: u32 = @min(remaining, 50);
-        if (!sleepMs(io, slice)) return false;
+        if (!sleepMs(io, slice)) return .quit;
         remaining -= slice;
+        redraw.handleKeys();
+        if (redraw.refresh_requested) {
+            redraw.refresh_requested = false;
+            return .refresh;
+        }
         if (takeResumeRequest()) redraw.redraw();
     }
-    return true;
+    return .completed;
 }
 
 const WatchProgress = struct {
@@ -298,11 +425,18 @@ fn renderWatchScreen(
         if (mode.advancing_to) |next_name| {
             try out.print("Advancing to next exercise: {s}\n", .{next_name});
         }
-    } else if (mode.show_hint) {
-        try out.write("\n");
-        try term.renderKnowledge(out, ex, state.background);
-        try out.write("\n");
-        try term.renderHint(out, ex);
+    } else {
+        if (mode.show_knowledge) {
+            try out.write("\n");
+            try term.renderKnowledge(out, ex, state.background);
+        }
+        if (mode.show_hint) {
+            try out.write("\n");
+            try term.renderHint(out, ex);
+        }
+        if (mode.show_achievements) {
+            try achievements.render(out, project, state);
+        }
     }
 
     if (mode.finished) {
@@ -324,6 +458,15 @@ fn renderWatchScreen(
     try out.write(manifest.trimTrailingSlashes(ex.path));
     try out.setColor(.reset);
     try out.write("\n");
+    if (!result.passed and mode.keys_enabled) {
+        try out.write("按 h ");
+        try out.write(if (mode.show_hint) "隐藏提示" else "显示提示");
+        try out.write(" · 按 x ");
+        try out.write(if (mode.show_knowledge) "隐藏知识铺垫" else "显示知识铺垫");
+        try out.write(" · 按 a ");
+        try out.write(if (mode.show_achievements) "隐藏成就" else "显示成就");
+        try out.write(" · 按 r 刷新 · ");
+    }
     try out.write("Watching for changes... (Ctrl-C to quit)\n");
 }
 
@@ -419,6 +562,9 @@ pub fn watch(
     defer sig_guard.restore();
     _ = takeResumeRequest();
 
+    var key_reader = KeyReader.init(io);
+    defer key_reader.deinit();
+
     var screen_cache: ScreenCache = .{};
     var screen_arena_state = std.heap.ArenaAllocator.init(gpa);
     defer screen_arena_state.deinit();
@@ -428,6 +574,7 @@ pub fn watch(
         .project = project,
         .state = state,
         .cache = &screen_cache,
+        .keys = &key_reader,
         .gpa = gpa,
     };
 
@@ -463,8 +610,11 @@ pub fn watch(
                 if (next_idx) |ni| {
                     const next_ex = &project.manifest.exercises[ni];
                     const next_name = next_ex.name;
-                    try presentScreen(io, out, project, state, ex, &result, .{ .advancing_to = next_name }, &screen_cache, &screen_arena_state, gpa);
-                    if (!sleepWithRedraw(io, opts.dwell_ms, &redraw_ctx)) return 0;
+                    try presentScreen(io, out, project, state, ex, &result, .{ .advancing_to = next_name, .keys_enabled = key_reader.active }, &screen_cache, &screen_arena_state, gpa);
+                    switch (sleepWithRedraw(io, opts.dwell_ms, &redraw_ctx)) {
+                        .quit => return 0,
+                        .completed, .refresh => {},
+                    }
                     state.current = next_ex.name;
                     idx = ni;
                     try saveState(io, gpa, project, state);
@@ -473,13 +623,19 @@ pub fn watch(
                 try presentScreen(io, out, project, state, ex, &result, .{ .finished = true }, &screen_cache, &screen_arena_state, gpa);
                 return 0;
             }
-            try presentScreen(io, out, project, state, ex, &result, .{}, &screen_cache, &screen_arena_state, gpa);
+            try presentScreen(io, out, project, state, ex, &result, .{ .keys_enabled = key_reader.active }, &screen_cache, &screen_arena_state, gpa);
         } else {
             if (was_done) {
                 const changed = try state.setDone(gpa, ex.name, false);
                 if (changed) try saveState(io, gpa, project, state);
             }
-            try presentScreen(io, out, project, state, ex, &result, .{ .show_hint = true }, &screen_cache, &screen_arena_state, gpa);
+            var fail_mode: WatchRender = .{ .keys_enabled = key_reader.active };
+            if (screen_cache.valid and screen_cache.ex == ex and !screen_cache.result.passed) {
+                fail_mode.show_hint = screen_cache.mode.show_hint;
+                fail_mode.show_knowledge = screen_cache.mode.show_knowledge;
+                fail_mode.show_achievements = screen_cache.mode.show_achievements;
+            }
+            try presentScreen(io, out, project, state, ex, &result, fail_mode, &screen_cache, &screen_arena_state, gpa);
         }
 
         var post_fp: Fingerprint = .{};
@@ -494,8 +650,12 @@ pub fn watch(
         }
         var last_fp: Fingerprint = if (post_fp.valid) post_fp else if (pre_fp.valid) pre_fp else .{ .valid = false };
 
-        while (true) {
-            if (!sleepWithRedraw(io, opts.poll_ms, &redraw_ctx)) return 0;
+        wait_loop: while (true) {
+            switch (sleepWithRedraw(io, opts.poll_ms, &redraw_ctx)) {
+                .quit => return 0,
+                .refresh => break :wait_loop,
+                .completed => {},
+            }
             var fp: Fingerprint = .{};
             {
                 var fp_arena_state = std.heap.ArenaAllocator.init(gpa);
@@ -512,7 +672,11 @@ pub fn watch(
             var current_fp = fp;
             var tries: usize = 0;
             while (tries < 3) : (tries += 1) {
-                if (!sleepWithRedraw(io, opts.debounce_ms, &redraw_ctx)) return 0;
+                switch (sleepWithRedraw(io, opts.debounce_ms, &redraw_ctx)) {
+                    .quit => return 0,
+                    .refresh => break :wait_loop,
+                    .completed => {},
+                }
                 var next_fp: Fingerprint = .{};
                 {
                     var fp_arena_state = std.heap.ArenaAllocator.init(gpa);

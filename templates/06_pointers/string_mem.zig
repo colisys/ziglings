@@ -21,6 +21,11 @@
 // 知识铺垫（开始练习前先读）
 // 处理文本时经常要查找子串、比大小写、数出现次数、按分隔符切段。Zig 没有把方法挂在字符串上，而是把这些工具放进标准库 `std.mem` 和 `std.ascii`，用切片作为入参。了解每个函数做什么、返回值是“下标或空（`?usize`）”这种约定，能省下大量手写循环；同时这也是发现标准库 API 改名的途径。
 //
+// 基本示例：
+//   const idx = std.mem.indexOf(u8, "hello world", "world"); // ?usize，值 6
+//   const starts = std.mem.startsWith(u8, "hello", "he");    // true
+//   const same = std.ascii.eqlIgnoreCase("AbC", "abc");      // true
+//
 // 要点：
 //  - `std.mem.eql(u8, a, b)` 按内容比较，`std.mem.startsWith(u8, s, 前缀)` 判断前缀；`std.mem.indexOf(u8, s, needle)` 返回 `?usize`，找不到是 `null`。
 //  - 忽略 ASCII 大小写：`std.ascii.eqlIgnoreCase(a, b)` 与 `std.ascii.findIgnoreCase(haystack, needle)`（只有两个参数，返回 `?usize`）。

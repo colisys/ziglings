@@ -11,6 +11,11 @@
 // 知识铺垫（开始练习前先读）
 // 有时你想先发起一项工作，自己继续做别的，稍后再来取结果，或者中途不想要了就取消。Zig 0.17 已经删掉了 `async`/`await` 关键字，改为把异步任务交给一个 `std.Io` 上下文来调度：由它创建任务，返回一个任务句柄，之后凭这个句柄和 `io` 去取结果或取消。
 //
+// 基本示例：
+//   var task = io.async(fetch, .{ io, 4 }); // 测试里 io = std.testing.io
+//   defer _ = task.cancel(io) catch {};
+//   const value = try task.await(io); // fetch 返回 !u32，用 try 解包
+//
 // 要点：
 //  - 0.17 没有 `async`/`await` 语法，异步能力来自 `io` 上的方法，函数和参数以元组形式传入；`std.testing.io` 是测试环境提供的现成 `io` 实例。
 //  - 任务句柄需要 `var` 绑定，因为取结果和取消都可能改变它的内部状态，而且这两个动作都要把 `io` 传回去。
